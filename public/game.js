@@ -48,7 +48,7 @@ export function pattern(theme) {
 
 export class Game {
   constructor(scene) {
-    this.on = false; this.x = 0; this.lane = 2; this.group = new THREE.Group(); this.group.visible = false; scene.add(this.group); const uni = this.uni = { uHere: { value: 0 }, uShip: { value: 0 }, uBeat: { value: 10 }, uOff: { value: 0 }, uOk: { value: 1 }, uHurt: { value: 0 }, uLine: { value: new V3(1, .78, .42) } }, HEAD = 'uniform float uHere, uShip, uBeat, uOff, uOk, uHurt; uniform vec3 uLine;', OUT = 'gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.);';
+    this.on = false; this.x = 0; this.lane = 2; this.lean = this.tilt = 0; this.g0 = null; this.group = new THREE.Group(); this.group.visible = false; scene.add(this.group); const uni = this.uni = { uHere: { value: 0 }, uShip: { value: 0 }, uBeat: { value: 10 }, uOff: { value: 0 }, uOk: { value: 1 }, uHurt: { value: 0 }, uLine: { value: new V3(1, .78, .42) } }, HEAD = 'uniform float uHere, uShip, uBeat, uOff, uOk, uHurt; uniform vec3 uLine;', OUT = 'gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.);';
     const add = (g, v, f, order, opts = {}, T = THREE.Mesh) => { const m = new T(whole(g), mat(HEAD + v, HEAD + f, { uniforms: uni, opts })); m.frustumCulled = false; m.renderOrder = order; this.group.add(m); return m; }, SOLID = { transparent: true, depthWrite: true };
     // Road
     const ix = []; for (let k = 2; k <= N * 2; k += 2) ix.push(k - 2, k - 1, k, k - 1, k + 1, k); const g = new THREE.BufferGeometry(); this.rP = new THREE.BufferAttribute(new Float32Array((N + 1) * 6), 3); this.rU = new THREE.BufferAttribute(new Float32Array((N + 1) * 4), 2); g.setAttribute('position', this.rP); g.setAttribute('aUv', this.rU); g.setIndex(ix); this.N = N; this.take(route());
@@ -77,11 +77,18 @@ export class Game {
   dist(t) { return 14 + (t + AHEAD) * this.speed; }
   // at: when the first kick of the hook sounds (audio clock). step: length of a sixteenth note.
   start({ at, step, theme }) {
-    const { pads, reds } = pattern(theme); Object.assign(this, { at, step, end: 512 * step, clock: null, t: -99, on: true, score: 0, streak: 0, best: 0, hits: 0, crashes: 0, power: 0, level: 1, lane: 2, x: 0, place: '', litSum: 0, litTime: 0, shake: 0, beatNo: -99, lastCatch: -1 }); this.speed = (this.len - 60) / (this.end + AHEAD + 1.5);
+    const { pads, reds } = pattern(theme); Object.assign(this, { at, step, end: 512 * step, clock: null, t: -99, on: true, score: 0, streak: 0, best: 0, hits: 0, crashes: 0, power: 0, level: 1, lane: 2, x: 0, place: '', litSum: 0, litTime: 0, shake: 0, beatNo: -99, lastCatch: -1, lean: 0, tilt: 0, g0: null }); this.speed = (this.len - 60) / (this.end + AHEAD + 1.5);
     this.things = [...pads.map(o => ({ ...o, red: 0 })), ...reds.map(o => ({ ...o, red: 1 }))].sort((a, b) => a.at - b.at || a.red - b.red); this.count = pads.length; this.reds = reds.length; this.next = 0;
     this.things.forEach((o, i) => { o.t = o.at * step; o.i = i; const d = this.dist(o.t), c = this.world(d, laneX(o.lane)), [, f] = this.point(d); this.aC.setXYZW(i, c.x, c.y, c.z, d); this.aD.setXY(i, f.x, f.z); this.aK.setXYZ(i, o.red, 0, 0); }); this.ng.instanceCount = this.things.length; for (const a of [this.aC, this.aD, this.aK]) a.needsUpdate = true; this.qT.array.fill(-99); this.qT.needsUpdate = true;
     this.uni.uBeat.value = this.speed * step * 4; this.uni.uOff.value = this.dist(0); this.uni.uOk.value = 1; this.group.visible = true;
   }
+  // Touch: the ship moves with the finger, one lane for every small slide, and leans towards the next lane on the way.
+  grab(x) { this.g0 = x; this.l0 = this.lane; }
+  drag(x, w) {
+    if (this.g0 === null) this.grab(x); const step = clamp(w * .12, 36, 60); let k = this.l0 + (x - this.g0) / step; if (k < 0 || k > 4) { k = clamp(k, 0, 4); this.g0 = x - (k - this.l0) * step; } // at the edge, turning back responds at once
+    if (Math.abs(k - this.lane) > .55) this.lane = Math.round(k); this.lean = (k - this.lane) * LANE * .6;
+  }
+  release() { this.g0 = null; this.lean = 0; }
   steer(dir) { this.lane = clamp(this.lane + dir, 0, 4); }
   // The ship goes to the lane under the pointer: nx is -1..1 across the screen.
   point2lane(nx, cam) { const x = nx * Math.tan(cam.fov * Math.PI / 360) * 11 * cam.aspect / LANE + 2; if (Math.abs(x - this.lane) > .58) this.lane = clamp(Math.round(x), 0, 4); }
@@ -98,7 +105,7 @@ export class Game {
     this.power = clamp(this.power, 0, 63.9); this.level = 1 + (this.power / 16 | 0); out.level = this.level - was; if (out.level > 0) { const h = U.uHit.value[0]; h.set(here.x, here.z, U.uTime.value, .8); }
     const beat = t / (this.step * 4), bn = Math.floor(beat); if (bn !== this.beatNo) { this.beatNo = bn; out.beat = bn; } U.uKick.value = t < -this.step * 32 ? 0 : Math.exp(-(beat - bn) * 3.2); // every pulse on screen comes from this one clock
     const u = this.uni, e = k => 1 - Math.exp(-dt * k); if (out.miss || out.crash) u.uOk.value = 0; else if (out.hit) u.uOk.value = 1; u.uHurt.value *= Math.exp(-dt * 7); u.uHere.value = d; u.uShip.value = this.x; U.uLit.value += (clamp(.05 + this.power / 58, 0, 1) - U.uLit.value) * e(4); if (t > 0) { this.litSum += U.uLit.value * dt; this.litTime += dt; }
-    this.ship.position.copy(here).y += .15; const back = this.world(d - 4, this.x); this.ship.up.set(0, 1, 0); this.ship.lookAt(back.setY(this.ship.position.y)); this.ship.rotateZ(clamp((px - this.x) * .28, -.5, .5));
+    const pt = this.tilt; this.tilt += (this.lean - this.tilt) * e(40); const sx = this.x + this.tilt; this.ship.position.copy(this.world(d, sx)).y += .15; const back = this.world(d - 4, sx); this.ship.up.set(0, 1, 0); this.ship.lookAt(back.setY(this.ship.position.y)); this.ship.rotateZ(clamp((px + pt - sx) * .28, -.5, .5));
     // Camera: fixed to the road. It only moves when you crash.
     this.shake *= Math.exp(-dt * 9); const j = this.calm ? 0 : this.shake * .28 * Math.sin(t * 70); cam.up.set(0, 1, 0); cam.position.copy(this.world(d - 9.5, j, 6)); cam.lookAt(this.world(d + 13, 0, 0)); const fov = cam.aspect < 1 ? 84 : 62; if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
     let place = this.marks[0]?.[1] ?? ''; for (const [at, n] of this.marks) if (d > at - 12) place = n; this.place = place; return out;
