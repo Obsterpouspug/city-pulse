@@ -31,7 +31,7 @@ The sound design was informed by the notes in https://github.com/Lulzx/psy and h
 
 ## Metro rides
 
-Each run of the game follows the next real metro line (1, 4, 2, 8, 3, 13, 9), then the same lines the other way. The list is `RIDES` in `public/game.js`; other lines bend too sharply or leave the mapped city.
+Each run of the game follows the next real metro line, all of 1 to 14, then the same lines the other way. The order is `RIDES` in `public/game.js`. Winding lines are smoothed more, so the road can pass a few hundred metres from some stations. 3bis and 7bis are too short for a run.
 
 ## Put it online for free (GitHub Pages)
 

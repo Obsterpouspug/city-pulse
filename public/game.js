@@ -14,15 +14,16 @@ function sample(pts, a, b, n) {
   return out;
 }
 // Every ride is equally long, so the road always moves at the same speed. Long lines are cut around the centre, short ones get a run-up.
-function ride(pts, stops, cut = RIDE, tries = 0) {
+const bend = p => { let m = 0; for (let i = 10; i < p.length - 10; i++) { const a = Math.atan2(p[i][1] - p[i - 10][1], p[i][0] - p[i - 10][0]), b = Math.atan2(p[i + 10][1] - p[i][1], p[i + 10][0] - p[i][0]), t = Math.abs(b - a); m = Math.max(m, t > Math.PI ? 2 * Math.PI - t : t); } return m * 57.3; }; // sharpest turn in degrees per second, over a one-minute ride
+function ride(pts, stops, cut = RIDE, tries = 0, soft = 3) {
   let len = 0, mid = 0, bd = 1e9; pts.forEach((q, i) => { if (i) len += hyp(q, pts[i - 1]); const d = Math.hypot(...q); if (d < bd) { bd = d; mid = len; } });
-  const a = len > cut ? clamp(mid - cut / 2, 0, len - cut) : (len - cut) * .6, pad = WIN * 3 / N * cut; let p = sample(pts, a - pad, a + cut + pad, N + WIN * 6);
-  for (let r = 0; r < 3; r++) { const o = []; for (let i = WIN; i < p.length - WIN; i++) { let x = 0, z = 0; for (let j = i - WIN; j <= i + WIN; j++) { x += p[j][0]; z += p[j][1]; } o.push([x / (WIN * 2 + 1), z / (WIN * 2 + 1)]); } p = o; } // wide smoothing: the road never swings under the player
-  len = 0; for (let i = 1; i < p.length; i++) len += hyp(p[i], p[i - 1]); if (tries < 4 && Math.abs(len - RIDE) > 8) return ride(pts, stops, cut * RIDE / len, tries + 1); p = sample(p, 0, len, N);
+  const a = len > cut ? clamp(mid - cut / 2, 0, len - cut) : (len - cut) * .6, pad = WIN * soft / N * cut; let p = sample(pts, a - pad, a + cut + pad, N + WIN * soft * 2);
+  for (let r = 0; r < soft; r++) { const o = []; for (let i = WIN; i < p.length - WIN; i++) { let x = 0, z = 0; for (let j = i - WIN; j <= i + WIN; j++) { x += p[j][0]; z += p[j][1]; } o.push([x / (WIN * 2 + 1), z / (WIN * 2 + 1)]); } p = o; } // wide smoothing: the road never swings under the player
+  len = 0; for (let i = 1; i < p.length; i++) len += hyp(p[i], p[i - 1]); if (tries < 4 && Math.abs(len - RIDE) > 8) return ride(pts, stops, cut * RIDE / len, tries + 1, soft); if (soft < 16 && bend(p) > 8) return ride(pts, stops, cut, 0, soft + 1); // winding lines get smoothed more p = sample(p, 0, len, N);
   const marks = stops.map(([n, q]) => { let k = 0, b = 1e9; p.forEach((s, i) => { const d = hyp(s, q); if (d < b) { b = d; k = i; } }); return [k / N * len, n, b, k]; }).filter(m => m[3] > 0 && m[3] < N), kept = []; for (const m of marks) if (!kept.length || m[0] - kept.at(-1)[0] > 46) kept.push(m); // about two seconds each, long enough to read
   return { p, len, marks: kept };
 }
-export const RIDES = ['1', '4', '2', '8', '3', '13', '9'];
+export const RIDES = ['1', '4', '6', '14', '2', '8', '12', '5', '3', '13', '7', '9', '10', '11'];
 // A metro line as a road: its longest run of stations, along the real track.
 export function route(map, name, back) {
   const l = map ? map.lines.findIndex(x => x[0] === name) : -1; if (l < 0) return { ...ride(AXIS.map(([, a, b]) => toXZ(a, b)), AXIS.map(([n, a, b]) => [n, toXZ(a, b)])), name: '', col: [1, .78, .42], l };
