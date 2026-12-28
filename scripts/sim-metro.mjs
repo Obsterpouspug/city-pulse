@@ -1,0 +1,7 @@
+// Pretend feed in the same shape as the real one, for testing without a token (METRO_SIM=1).
+export default function sim(st, nb, lineIx, stopIx) {
+  const ids = {}; for (const [id, a] of Object.entries(stopIx)) for (const s of a) ids[s] ??= id; const J = [], now = Date.now(), iso = t => new Date(t).toISOString();
+  for (const [ref, l] of Object.entries(lineIx)) { const ends = st.map((s, i) => i).filter(i => st[i][0] === l && nb[i].length === 1); for (const e of ends) { const path = [e]; for (let c = e, p = -1; ;) { const n = nb[c].find(x => x !== p && !path.includes(x)); if (n === undefined) break; path.push(n); p = c; c = n; } if (path.length < 4) continue;
+    const H = 200000, T = 90000; for (let k = -Math.ceil(path.length * T / H); k <= 1; k++) { const start = Math.floor(now / H) * H + k * H + e * 7919 % H, calls = path.map((s, i) => ({ StopPointRef: { value: `STIF:StopPoint:Q:${ids[s]}:` }, ExpectedArrivalTime: iso(start + i * T), ExpectedDepartureTime: iso(start + i * T + 20000), DepartureStatus: 'onTime' })).filter(c => Date.parse(c.ExpectedDepartureTime) > now); if (calls.length) J.push({ LineRef: { value: `STIF:Line::${ref}:` }, DatedVehicleJourneyRef: { value: `SIM:${ref}:${e}:${start}` }, DestinationName: [{ value: st[path.at(-1)][3] }], EstimatedCalls: { EstimatedCall: calls } }); } } }
+  return { Siri: { ServiceDelivery: { EstimatedTimetableDelivery: [{ EstimatedJourneyVersionFrame: [{ EstimatedVehicleJourney: J }] }] } } };
+}

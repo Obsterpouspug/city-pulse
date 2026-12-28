@@ -1,0 +1,28 @@
+# Fetches the metro and planes every 10 minutes and stores two small files on the "live" branch.
+# The metro token stays in the repository secret PRIM_TOKEN. The branch always has a single commit, so it never grows.
+name: Live data
+on:
+  schedule: [{ cron: "3-59/10 * * * *" }]
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: live, cancel-in-progress: false }
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Keep the previous files in case a feed fails
+        run: |
+          mkdir -p live
+          git fetch --depth 1 origin live && git archive FETCH_HEAD | tar -x -C live || true
+      - run: node scripts/live.mjs live
+        env: { PRIM_TOKEN: "${{ secrets.PRIM_TOKEN }}" }
+      - name: Store
+        run: |
+          cd live && git init -q -b live
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com add -A
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Live data"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" live

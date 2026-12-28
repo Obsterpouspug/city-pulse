@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>City Pulse: Paris</title>
+<meta name="description" content="Live Paris data plays a psytrance set. Ride a metro line on the beat and light up the city.">
+<meta property="og:title" content="City Pulse: Paris"><meta property="og:description" content="Live Paris data plays a psytrance set. Ride a metro line on the beat and light up the city."><meta name="theme-color" content="#07060d">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='none' stroke='%23ff5c39' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%2335e0b5'/%3E%3C/svg%3E">
+<style>
+  :root { color-scheme: dark; --ink: #f4efe4; --dim: #b9b3a8; --hot: #ff6a45; --live: #46e3ba; --bg: #07060d; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); font: 15px/1.4 Bahnschrift, "DIN Alternate", "Avenir Next", system-ui, sans-serif; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  canvas:active { cursor: grabbing; }
+  button { font: inherit; color: var(--ink); background: rgb(7 6 13 / .72); border: 1px solid rgb(244 239 228 / .28); border-radius: 4px; padding: 9px 14px; min-height: 40px; cursor: pointer; }
+  button:hover { border-color: var(--ink); }
+  button[aria-pressed=true] { background: var(--ink); color: var(--bg); }
+  :focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
+  #intro { position: fixed; inset: 0; display: grid; align-content: end; padding: clamp(20px, 5vw, 72px); background: linear-gradient(transparent, rgb(7 6 13 / .9) 75%); overflow: auto; }
+  #intro h1 { font-size: clamp(56px, 13vw, 190px); line-height: .84; margin: 0 0 .16em -.05em; font-weight: 600; letter-spacing: -.035em; }
+  #intro p { max-width: 54ch; margin: 0 0 18px; font-size: 17px; }
+  #intro .warn { color: var(--dim); font-size: 15px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  #go { background: var(--hot); color: #140500; border-color: var(--hot); font-size: 18px; padding: 13px 26px; font-weight: 600; }
+  #hud { position: fixed; inset: 0; pointer-events: none; padding: 20px; display: flex; flex-direction: column; justify-content: space-between; gap: 16px; text-shadow: 0 0 8px #000, 0 1px 2px #000; }
+  #hud button { pointer-events: auto; text-shadow: none; }
+  #when { font-size: 22px; } #song { color: var(--dim); }
+  .bottom { display: flex; justify-content: space-between; align-items: end; gap: 20px; flex-wrap: wrap; }
+  #mix { list-style: none; margin: 0; padding: 12px 14px; width: min(430px, 100%); background: rgb(7 6 13 / .66); border-radius: 6px; display: grid; gap: 8px; }
+  #mix li { display: grid; grid-template-columns: 10px 58px 1fr; gap: 10px; align-items: baseline; }
+  #mix i { width: 9px; height: 9px; border-radius: 50%; background: var(--live); opacity: calc(.18 + .82 * var(--on, 0)); }
+  #mix .off i { background: var(--hot); opacity: 1; }
+  #mix b { font-weight: 600; } #mix span { min-width: 0; } #mix small { display: block; color: var(--dim); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #credits { position: fixed; right: 20px; top: 20px; font-size: 12px; color: var(--dim); max-width: 30ch; text-align: right; } #credits a { color: inherit; pointer-events: auto; }
+  body.clean #hud, body.clean #credits { opacity: 0; } body.clean #hud button { pointer-events: none; }
+  #start { background: var(--hot); color: #140500; border-color: var(--hot); font-weight: 600; }
+  body.playing .bottom, body.playing #credits, body.playing #when, body.playing #song { display: none; } body.playing canvas { cursor: none; }
+  #play { position: fixed; inset: 0; pointer-events: none; padding: 20px; text-shadow: 0 0 10px #000, 0 1px 2px #000; }
+  #play button { position: absolute; right: 20px; top: 24px; pointer-events: auto; text-shadow: none; }
+  #bar { height: 3px; background: rgb(244 239 228 / .2); position: absolute; inset: 0 0 auto; } #left { height: 100%; background: var(--hot); transform-origin: left; transform: scaleX(0); }
+  #score { font-size: clamp(40px, 6vw, 72px); font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; } #streak { font-size: 20px; min-height: 28px; } #stop { position: absolute; left: 20px; right: 20px; bottom: 20px; display: flex; align-items: center; gap: 12px; font-size: clamp(22px, 3vw, 34px); line-height: 1.1; } #badge { flex: none; width: 1.55em; height: 1.55em; border-radius: 50%; display: grid; place-items: center; font-size: .85em; font-weight: 600; } #badge[hidden] { display: none; } #ride { display: block; margin-bottom: 6px; } #ride:empty { display: none; }
+  #light { position: relative; width: min(260px, 60vw); height: 10px; margin: 10px 0 6px; background: rgb(7 6 13 / .7); border-radius: 5px; overflow: hidden; } #power { height: 100%; background: linear-gradient(90deg, #5b6cff, #ff2f92 45%, #ffb02e 75%, #fff3c4); background-size: min(260px, 60vw) 100%; transform-origin: left; transform: scaleX(0); } #light::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(25% - 2px), var(--bg) calc(25% - 2px) 25%); }
+  .meter { display: flex; align-items: center; gap: 12px; } #mult { font-size: 24px; font-weight: 600; }
+  #mult { transform-origin: left; } #mult.bump { animation: grow .5s ease-out; } @keyframes grow { 0% { transform: scale(2.4); color: #ffd257; } }
+  #score { transform-origin: left; } #score.bump { animation: bump .16s ease-out; } @keyframes bump { 0% { transform: scale(1.09); } }
+  #pop { position: absolute; left: 50%; top: 24%; font-size: clamp(30px, 5vw, 54px); font-weight: 600; letter-spacing: -.02em; opacity: 0; white-space: nowrap; } #pop.go { animation: pop .75s cubic-bezier(.15, .9, .3, 1); } @keyframes pop { 0% { opacity: 0; transform: translate(-50%, 30%) scale(.6); } 15% { opacity: 1; transform: translate(-50%, 0) scale(1.12); } 55% { opacity: 1; transform: translate(-50%, 0) scale(1); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1); } }
+  #pop.perfect { color: #ffd257; } #pop.good { color: var(--live); } #pop.small { color: var(--live); font-size: 24px; } #pop.bad { color: var(--dim); font-size: 26px; } #pop.big { font-size: clamp(56px, 11vw, 130px); }
+  @media (prefers-reduced-motion: reduce) { #pop.go, #score.bump, #mult.bump { animation-duration: .01s; } #pop.go { animation: still .8s; } @keyframes still { 0%, 80% { opacity: 1; transform: translate(-50%, 0); } } }
+  .cue { position: absolute; left: 50%; top: 40%; transform: translateX(-50%); width: min(38ch, 60vw); text-align: center; font-size: 22px; margin: 0; }
+  #result { position: fixed; inset: 0; display: grid; place-content: center; padding: 20px; background: rgb(7 6 13 / .72); } #result > div { max-width: 460px; } #result h2 { font-size: clamp(34px, 6vw, 58px); line-height: 1; margin: 0 0 14px; font-weight: 600; letter-spacing: -.02em; } #rScore { font-size: 44px; font-weight: 600; color: var(--hot); line-height: 1.1; } #rBest { color: var(--dim); margin: 0 0 18px; } #rText { font-size: 17px; }
+  .fine { color: var(--dim); margin: 22px 0 0; } .fine button { padding: 2px 12px; min-height: 32px; } #sync { display: inline-block; min-width: 58px; text-align: center; color: var(--ink); }
+  #again { background: var(--hot); color: #140500; border-color: var(--hot); font-weight: 600; }
+  [hidden] { display: none !important; }
+  #result:not([hidden]) ~ #credits, body:has(#result:not([hidden])) .bottom { visibility: hidden; }
+  .touch { display: none; } @media (pointer: coarse) { .touch { display: inline; } .mouse { display: none; } }
+  body { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  @media (max-width: 640px) {
+    #credits { right: 12px; left: 12px; top: 12px; max-width: none; text-align: left; font-size: 11px; } #intro[hidden] ~ #credits { display: none; }
+    #hud { padding: 12px; } #hud .bottom { gap: 10px; } #mix { padding: 8px 12px; gap: 3px; } #mix small { display: none; } #hud .row { gap: 6px; width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); } #hud button { padding: 6px 4px; font-size: 14px; line-height: 1.15; } #hud #start { grid-column: 1 / -1; font-size: 17px; min-height: 46px; } #skip { display: none; }
+    #light { width: 45vw; } #power { background-size: 45vw 100%; } #play { padding: 16px; } #play button { right: 16px; top: 18px; } .cue { top: 120px; width: calc(100vw - 48px); font-size: 19px; } #stop { left: 16px; bottom: 24px; } .fine > span:first-child { display: block; margin-bottom: 6px; }
+  }
+  @media (max-height: 480px) { #mix small { display: none; } #mix { gap: 2px; grid-template-columns: 1fr 1fr; } .cue { top: 22%; width: 70vw; font-size: 17px; } #intro h1 { font-size: 48px; } #intro p { margin-bottom: 8px; font-size: 14px; max-width: none; } #credits { display: none; } #intro:not([hidden]) ~ #credits { display: block; } }
+</style>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+</head>
+<body>
+<canvas id="view" aria-label="Live psychedelic 3D view of Paris"></canvas>
+
+<main id="intro">
+  <h1>City<br>Pulse</h1>
+  <p>Paris is playing a psytrance set right now. Planes overhead are the acid lines, every Vélib bike taken or returned is a note, traffic sets the energy, and the weather fills in the rest.</p>
+  <p class="warn">Contains pulsing light, fast motion and warped visuals. If you are sensitive to flashing light, use calm mode, or skip this one.</p>
+  <div class="row"><button id="go" disabled>Loading Paris…</button><button id="goCalm" disabled>Start in calm mode</button></div>
+</main>
+
+<section id="hud" hidden aria-label="What the city is playing">
+  <div><div id="when"></div><div id="song"></div></div>
+  <div class="bottom">
+    <ul id="mix">
+      <li id="m-planes"><i></i><b>Acid</b><span></span></li>
+      <li id="m-velib"><i></i><b>Plucks</b><span></span></li>
+      <li id="m-metro"><i></i><b>Drums</b><span></span></li>
+      <li id="m-traffic"><i></i><b>Energy</b><span></span></li>
+      <li id="m-weather"><i></i><b>Pads</b><span></span></li>
+      <li id="m-air"><i></i><b>Grit</b><span></span></li>
+    </ul>
+    <div class="row">
+      <button id="start" title="G">Light up Paris</button><button id="mutate" title="M">Mutate look</button><button id="undo" title="B" disabled>Previous look</button>
+      <button id="calm" aria-pressed="false" title="C">Calm</button><button id="pause" title="Space">Pause</button><button id="tune" title="T">New melody</button><button id="skip" title="N">Next section</button><button id="hide" title="H">Hide text</button>
+    </div>
+  </div>
+</section>
+<section id="play" hidden aria-label="Light up Paris">
+  <div id="bar"><div id="left"></div></div>
+  <div id="score">0</div><div class="meter"><div id="light"><div id="power"></div></div><div id="mult">×1</div></div><div id="streak"></div><div id="pop" aria-hidden="true"></div><div id="stop"><b id="badge" hidden></b><span id="place"></span></div>
+  <p class="cue" id="hint"><b id="ride"></b>Catch the gold pads on the beat. Stay off the red. <span class="mouse">Move with the mouse or the arrow keys.</span><span class="touch">Slide your finger to steer.</span></p>
+  <button id="quit">Quit</button>
+</section>
+<section id="result" hidden role="dialog" aria-labelledby="rTitle"><div>
+  <h2 id="rTitle"></h2><p id="rText"></p><div id="rScore"></div><p id="rBest"></p>
+  <div class="row"><button id="again">Play a new melody</button><button id="close">Back to the city</button></div>
+  <p class="fine"><span>Pads out of step with the music?</span> <button id="early" aria-label="Pads earlier or later: minus 15 milliseconds">−</button> <span id="sync">0 ms</span> <button id="late" aria-label="Pads earlier or later: plus 15 milliseconds">+</button></p>
+</div></section>
+<div id="credits">Map <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>, OpenMapTiles, OpenFreeMap. Metro: Île-de-France Mobilités. Bikes: Vélib’ Métropole. Traffic: Ville de Paris. Planes: <a href="https://adsb.lol">adsb.lol</a> (ODbL). Weather and air: <a href="https://open-meteo.com">Open-Meteo</a>.</div>
+<script type="module" src="main.js"></script>
+</body>
+</html>
