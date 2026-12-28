@@ -28,7 +28,7 @@ const planeEvery = () => quota.left > 250 ? 30 : Math.max(30, Math.ceil(quota.re
 // The browser fetches every other feed itself (public/live.js). One metro call covers the region; 100 s apart stays under the daily limit.
 const feeds = { planes: new Feed('planes', planeEvery, loadPlanes), metro: new Feed('metro', () => feeds.metro.data?.missing ? 5 : 100, () => loadMetro()) };
 
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.bin': 'application/octet-stream', '.svg': 'image/svg+xml' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.bin': 'application/octet-stream', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg' };
 const gz = new Map();
 function send(req, res, status, body, type, cache = 'no-store') {
   const h = { 'content-type': type, 'cache-control': cache, 'x-content-type-options': 'nosniff', vary: 'accept-encoding' };

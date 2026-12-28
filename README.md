@@ -2,7 +2,7 @@
 
 Live Paris data plays a generative psytrance set and drives a psychedelic 3D city.
 
-Run `npm start`, then open http://localhost:5180. Keys: M mutate look, B previous look, N next section, T new melody, G light up Paris (the game: catch gold pads on the beat, avoid red), P pause, C calm, H hide text, Space pause.
+Run `npm start`, then open http://localhost:5180. Keys: M mutate look, B previous look, N next section, T new melody, R today's ride, G free ride (the game: catch gold pads on the beat, avoid red), P pause, C calm, H hide text, Space pause.
 
 - `server.mjs`: serves the page on this computer, plus the metro and plane feeds (`public/live.js` fetches the rest in the browser)
 - `public/dsp.js`: composer and synthesiser (kick, layered bass, ladder-filter acid, lead, pads, drums, effects)
@@ -28,6 +28,10 @@ Put your PRIM token in `.env` as `PRIM_TOKEN=...`. Only `metro.mjs` on the serve
 Before publishing: check each feed's licence and limits, lighten it for phones, and set `HOST=0.0.0.0` on the host.
 
 The sound design was informed by the notes in https://github.com/Lulzx/psy and https://github.com/moai-heads/psybeat. Neither has a licence, so no code was copied.
+
+## Today's ride and the result card
+
+Everyone gets the same line, melody, key and tempo each day; it changes at midnight in Paris (`today()` in `public/card.js`). After a run, `public/card.js` draws a picture to share: Paris lit as much as the player lit it. Links ending in `#daily` open straight into today's ride. If the site moves, change `SITE` in `public/card.js` and the addresses at the top of `public/index.html`.
 
 ## Metro rides
 

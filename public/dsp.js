@@ -94,12 +94,16 @@ export class Engine {
     if (name === 'groove' && this.section === 'peak') { this.cycle++; this.compose(); }
     if (name === 'intro') this.compose();
     this.section = name; this.bar0 = this.n / 16; this.bars = BARS[name]; const e = this.data.energy, game = this.play && (name === 'build' || name === 'peak');
-    if (!(game && name === 'peak')) this.bpm = Math.round(139 + 8 * e); this.stepLen = this.sr * 15 / this.bpm; if (name === 'peak' && e < .25 && !game) this.bars = 16; if (game && name === 'build') { this.bars = 4; this.emit('run', { wait: 64 * this.stepLen / this.sr, step: this.stepLen / this.sr, theme: this.theme }); }
+    if (!(game && name === 'peak')) this.bpm = this.fixed || Math.round(139 + 8 * e); this.stepLen = this.sr * 15 / this.bpm; if (name === 'peak' && e < .25 && !game) this.bars = 16; if (game && name === 'build') { this.bars = 4; this.emit('run', { wait: 64 * this.stepLen / this.sr, step: this.stepLen / this.sr, theme: this.theme }); }
     if (name === 'groove' || name === 'peak' || name === 'break') { this.fx.boom = 0; this.fx.fall = 0; }
     this.emit('section', { name, bpm: this.bpm, key: (this.root === 30 ? 'F♯ ' : 'E ') + this.scaleName });
   }
   jump(name) { this.queue = name; }
-  game(on) { this.play = on ? 1 : 0; this.hot = 1; if (on) { this.newMelody(); this.queue = 'build'; } } // a short build, then the full hook
+  // seed: for the daily ride. Melody, key and tempo then come from the seed alone, not from live data.
+  game(on, seed) {
+    this.play = on ? 1 : 0; this.hot = 1; this.fixed = 0; if (!on) return; this.queue = 'build'; if (!seed) { this.newMelody(); return; }
+    const own = this.rand, r = this.rand = rng(hash(seed)); this.compose(); this.rand = own; const names = Object.keys(SCALES); this.root = r() < .5 ? 30 : 28; this.scaleName = names[r() * names.length | 0]; this.scale = SCALES[this.scaleName]; this.fixed = 140 + (r() * 7 | 0);
+  } // a short build, then the full hook
   newMelody() { this.theme = composeHook(this.rand, this.chords); }
   chord(bar) { return this.chords[(bar >> 1) % 4]; }
 
